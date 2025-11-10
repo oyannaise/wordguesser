@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Word Guesser — Play</title>
+    <style>
+      :root{
+        /* Matcha green / light-pink / orange accent */
+        --bg1:#1f5a3a; /* deep matcha */
+        --bg2:#7fcf9a; /* lighter matcha (unused) */
+        --accent:#ffb86b; /* warm orange (kept) */
+        --pink: #ffc0d8; /* soft light pink */
+        --pink-rgb: 255,192,216; /* for subtle line alpha */
+        --muted:#cbd5e1;
+        --card: rgba(255,255,255,0.03);
+        --good:#7ee787;
+        --bad:#ff7b7b;
+      }
+      html,body{height:100%}
+      body{
+        margin:0;min-height:100%;font-family:system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+        background: var(--bg1);
+  /* thin vertical pink lines (slightly wider: 3px) */
+  background-image: repeating-linear-gradient(90deg, rgba(var(--pink-rgb),0.06) 0 3px, transparent 3px 36px);
+        color:var(--muted);display:flex;align-items:center;justify-content:center;padding:2rem;
+      }
+      main{max-width:720px;width:100%}
+  .card{background: rgba(255,255,255,0.03);backdrop-filter: blur(6px);border-radius:12px;padding:1.2rem;border:1px solid rgba(255,255,255,0.04);box-shadow: 0 10px 40px rgba(2,6,23,0.55)}
+      header{display:flex;align-items:center;justify-content:space-between}
+      h1{margin:0;font-size:1.4rem;color:var(--accent);letter-spacing:0.6px}
+      #meta{font-size:0.85rem;color:rgba(203,213,225,0.8)}
+      #game{padding:0.8rem 0;margin-top:0.6rem}
+      .status{margin:0 0 0.5rem 0;font-weight:700}
+      #word{letter-spacing:.45rem;font-weight:800;font-size:1.15rem;color:#fff}
+      .controls{margin-top:0.9rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+      input#letter{width:3rem;padding:.45rem;font-size:1rem;border-radius:8px;border:none;background:rgba(255,255,255,0.03);color:var(--muted)}
+  button{padding:.5rem .75rem;border-radius:10px;border:none;background: #ffffff11;color:var(--muted);cursor:pointer;transition:transform .08s ease, box-shadow .08s ease}
+      button:hover{transform:translateY(-2px);box-shadow:0 8px 20px rgba(0,0,0,0.35)}
+  .btn-primary{background: var(--accent);color:#111;font-weight:700}
+      .btn-ghost{background:transparent;border:1px solid rgba(255,255,255,0.06)}
+      .word-stats{display:flex;gap:1rem;align-items:center;margin-top:.6rem;font-size:0.95rem}
+      #used{color:#cbd5e1}
+      #keyboard{margin-top:1rem;display:flex;flex-wrap:wrap;gap:.45rem}
+      .key{min-width:36px;padding:.45rem .6rem;border-radius:8px;background:rgba(255,255,255,0.03);color:var(--muted);text-align:center;cursor:pointer;border:1px solid rgba(255,255,255,0.02);font-weight:600}
+      .key.used{opacity:.32;cursor:not-allowed;text-decoration:line-through}
+      .win{color:var(--good)}
+      .lose{color:var(--bad)}
+      .muted{color:#97a0b8;font-weight:600}
+      @media (max-width:520px){#word{letter-spacing:.3rem;font-size:1rem}}
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="card">
+        <header>
+          <h1>Word Guesser</h1>
+          <div id="meta">10 attempts · English</div>
+        </header>
+
+        <div id="game">
+          <p id="status" class="status muted">Click Start to begin.</p>
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:1rem">
+            <div>Word: <span id="word"></span></div>
+            <div class="word-stats">
+              <div>Attempts left: <strong id="attempts">10</strong></div>
+              <div>Used: <span id="used">None</span></div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button id="start" class="btn-primary">Start</button>
+            <input id="letter" maxlength="1" placeholder="A">
+            <button id="guess" class="btn-ghost">Guess</button>
+            <button id="hint" class="btn-ghost">Reveal</button>
+          </div>
+
+          <div id="keyboard" aria-hidden="false"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Words are embedded inside a JavaScript array (hidden from page body).
+         The list is not printed into the document; it is only used by the script.
+         If you prefer, this can be moved to an external file and loaded via a server. -->
+
+    <script>
+      // Minimal hidden word list (kept in JS array — not printed).
+      // You can expand this list later; keeping it in JS avoids accidental page output.
+      const WORDS = [
+        'time','person','year','way','day','thing','man','world','life','hand','part','child','eye','place','work','week','case','point','company','number','group','problem','fact','good','new','first','last','long','great','little','other','old','right','big','high','different','small','large','next','early','young','important','few','public','bad','same','able'
+      ];
+
+      // Elements
+      const statusEl = document.getElementById('status');
+      const wordEl = document.getElementById('word');
+      const attemptsEl = document.getElementById('attempts');
+      const usedEl = document.getElementById('used');
+      const startBtn = document.getElementById('start');
+      const guessBtn = document.getElementById('guess');
+      const letterInput = document.getElementById('letter');
+      const hintBtn = document.getElementById('hint');
+      const keyboardEl = document.getElementById('keyboard');
+
+      // State
+      let word = '';
+      let guessed = [];
+      let attempts = 10;
+      let used = new Set();
+
+      // Helpers
+      function normalize(s){ return String(s || '').normalize(); }
+
+      function newGame(){
+        word = WORDS[Math.floor(Math.random()*WORDS.length)];
+        word = normalize(word).toLowerCase();
+        guessed = Array.from({length: word.length}, ()=>'_');
+        attempts = 10;
+        used = new Set();
+        statusEl.textContent = 'Game started — good luck!';
+        statusEl.classList.remove('win','lose');
+        render();
+        refreshKeyboard();
+      }
+
+      function render(){
+        wordEl.textContent = guessed.join(' ');
+        attemptsEl.textContent = attempts;
+        usedEl.textContent = Array.from(used).sort().join(', ') || 'None';
+      }
+
+      function finish(win){
+        if(win){
+          statusEl.textContent = 'You won! 🎉 The word was: ' + word;
+          statusEl.classList.add('win');
+          statusEl.classList.remove('muted');
+        } else {
+          statusEl.textContent = 'You lost. The word was: ' + word;
+          statusEl.classList.add('lose');
+          statusEl.classList.remove('muted');
+        }
+        refreshKeyboard(true);
+      }
+
+      function createKeyboard(){
+        keyboardEl.innerHTML = '';
+        const letters = 'abcdefghijklmnopqrstuvwxyz'.split('');
+        letters.forEach(l=>{
+          const b = document.createElement('button');
+          b.type='button'; b.className='key'; b.textContent = l.toUpperCase(); b.dataset.k = l;
+          b.addEventListener('click', ()=> handleGuess(l));
+          keyboardEl.appendChild(b);
+        });
+      }
+
+      function refreshKeyboard(disabled=false){
+        for(const btn of keyboardEl.querySelectorAll('.key')){
+          const k = btn.dataset.k;
+          btn.classList.toggle('used', used.has(k) || disabled);
+          btn.disabled = disabled || used.has(k);
+        }
+      }
+
+      function handleGuess(provided){
+        const rawLetter = (provided || letterInput.value || '').toLowerCase().trim();
+        letterInput.value = '';
+
+        if(guessed.length === 0){
+          statusEl.textContent = 'Please click Start first.';
+          return;
+        }
+        if(!/^[a-z]$/.test(rawLetter)){
+          statusEl.textContent = 'Enter a single letter (A–Z).';
+          return;
+        }
+        if(used.has(rawLetter)){
+          statusEl.textContent = 'You already guessed that letter.';
+          return;
+        }
+
+        used.add(rawLetter);
+        const normLetter = normalize(rawLetter);
+        const found = word.indexOf(normLetter) !== -1;
+        if(found){
+          for(let i=0;i<word.length;i++) if(word[i] === normLetter) guessed[i] = normLetter;
+          statusEl.textContent = 'Correct!';
+        } else {
+          attempts--;
+          statusEl.textContent = 'Wrong!';
+        }
+
+        render();
+        refreshKeyboard();
+        if(guessed.length > 0 && !guessed.includes('_')) setTimeout(()=>finish(true), 250);
+        else if(attempts<=0) setTimeout(()=>finish(false), 250);
+        letterInput.focus();
+      }
+
+      // Button wiring
+      startBtn.addEventListener('click', ()=>{ newGame(); letterInput.focus(); });
+      guessBtn.addEventListener('click', ()=> handleGuess());
+      hintBtn.addEventListener('click', ()=>{
+        if(!word){ newGame(); }
+        finish(false);
+      });
+      letterInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter') handleGuess(); });
+
+      // Init
+      createKeyboard(); render();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,6 @@
+body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial; padding: 2rem; }
+main { max-width: 640px; margin: 0 auto; }
+#game { background: #f8f8f8; padding: 1rem; border-radius: 8px; }
+#controls { margin-top: 1rem; }
+input#letter { width: 3rem; padding: 0.25rem; font-size: 1rem; }
+button { padding: 0.4rem 0.6rem; margin-left: 0.4rem; }

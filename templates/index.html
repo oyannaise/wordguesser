@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Word Guesser</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <main>
+      <h1>Word Guesser</h1>
+      <div id="game">
+        <p id="status">Klicke Start, um zu beginnen.</p>
+        <p>Word: <span id="word"></span></p>
+        <p>Attempts left: <span id="attempts"></span></p>
+        <p>Used letters: <span id="used"></span></p>
+
+        <div id="controls">
+          <button id="start">Start</button>
+          <input id="letter" maxlength="1" placeholder="Buchstabe">
+          <button id="guess">Guess</button>
+        </div>
+      </div>
+    </main>
+    <script src="/static/script.js"></script>
+  </body>
+</html>
